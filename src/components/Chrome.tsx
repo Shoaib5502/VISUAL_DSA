@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Check, CornerDownLeft, Menu, Search, X } from "lucide-react";
 import type { CatalogLesson, LevelGroup } from "../data";
 import { catalog, findLesson, totalLessons } from "../data";
@@ -106,14 +107,16 @@ export function Sidebar({ groups, activeId, visited, open, onClose, onSelect }: 
       </div>
 
       <nav className="side-scroll" aria-label="Lessons">
-        {filtered.map((g) => (
+        {filtered.map((g, gi) => {
+          const base = filtered.slice(0, gi).reduce((n, x) => n + x.lessons.length, 0);
+          return (
           <div key={g.level} className="topic-group">
             <div className={`topic-group-head lvl-${g.level.toLowerCase()}`}>
               <span className="level-dot" />
               <span className="level-name">{g.level}</span>
               <span className="group-count">{g.lessons.length}</span>
             </div>
-            {g.lessons.map((l) => {
+            {g.lessons.map((l, idx) => {
               const active = l.id === activeId;
               const seen = visited.has(l.id);
               return (
@@ -124,6 +127,7 @@ export function Sidebar({ groups, activeId, visited, open, onClose, onSelect }: 
                   onClick={() => onSelect(l.id)}
                   aria-current={active ? "page" : undefined}
                   title={`${l.title} — ${l.problem}`}
+                  style={{ "--i": base + idx } as CSSProperties}
                 >
                   <span className="topic-num">{l.codeId}</span>
                   <span className="topic-name">{l.title}</span>
@@ -132,7 +136,8 @@ export function Sidebar({ groups, activeId, visited, open, onClose, onSelect }: 
               );
             })}
           </div>
-        ))}
+          );
+        })}
         {noResults && (
           <div className="side-empty">
             <b>No topic matches “{query.trim()}”.</b>
@@ -330,6 +335,7 @@ export function CommandPalette({
               className={`palette-row ${i === safeIndex ? "is-active" : ""}`}
               onMouseEnter={() => setIndex(i)}
               onClick={() => choose(l.id)}
+              style={{ "--i": i } as CSSProperties}
             >
               <span className="palette-code">{l.codeId}</span>
               <span className="palette-main">

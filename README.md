@@ -118,6 +118,7 @@ npm run build                          # production bundle
 ## Design notes
 
 - Warm lime accent on near-black green, Space Grotesk for language and JetBrains Mono for code, numbers and labels. Fonts are bundled, so the single-file build has no network dependency.
+- Motion is layered on the same trace: bars and tiles rise in with a stagger, value badges pop as they change, active tones glow, network edges draw themselves in, and the play button carries a progress ring. Panels reveal on scroll, and every animation is transform/opacity only so it stays smooth and collapses under `prefers-reduced-motion`.
 - The stage, the highlighted source line and the narration bar are always in sync by construction: they all read the same `TraceStep`.
 - Inputs are bounded per lesson so every trace stays readable and fast; invalid or out-of-range input produces a specific, actionable message.
 - The app is responsive: three-column studio on wide screens, a single column below 1240px, and an off-canvas curriculum drawer on tablets and phones.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Orbit, RotateCcw } from "lucide-react";
 import type { ArrayScene, GridScene, NetworkScene, Scene, Tone } from "../types";
+import { skinFor, type Skin } from "../lib/skins";
 
 /* ------------------------------------------------------------------ */
 /*  Tiny helpers                                                       */
@@ -75,30 +76,33 @@ function Cuboid(props: {
   h: number;
   tone?: Tone;
   className?: string;
+  i?: number;
 }) {
-  const { x, y, z = 0, w, d, h, tone = "idle", className = "" } = props;
+  const { x, y, z = 0, w, d, h, tone = "idle", className = "", i = 0 } = props;
   if (h <= 0.01) return null;
   return (
-    <div
-      className={`cuboid ${className} tone-${tone}`}
-      style={st({ "--x": `${x}px`, "--y": `${y}px`, "--z": `${z}px` })}
-    >
+    <div className="cub-enter" style={st({ "--i": i })}>
       <div
-        className="face top"
-        style={{ width: `${w}px`, height: `${d}px`, marginLeft: `${-w / 2}px`, marginTop: `${-d / 2}px`, transform: `translate3d(0px, 0px, ${h}px)` }}
-      />
-      <div
-        className="face front"
-        style={{ width: `${w}px`, height: `${h}px`, marginLeft: `${-w / 2}px`, marginTop: `${-h / 2}px`, transform: `translate3d(0px, ${d / 2}px, ${h / 2}px) rotateX(-90deg)` }}
-      />
-      <div
-        className="face right"
-        style={{ width: `${d}px`, height: `${h}px`, marginLeft: `${-d / 2}px`, marginTop: `${-h / 2}px`, transform: `translate3d(${w / 2}px, 0px, ${h / 2}px) rotateZ(-90deg) rotateX(-90deg)` }}
-      />
-      <div
-        className="face left"
-        style={{ width: `${d}px`, height: `${h}px`, marginLeft: `${-d / 2}px`, marginTop: `${-h / 2}px`, transform: `translate3d(${-w / 2}px, 0px, ${h / 2}px) rotateZ(90deg) rotateX(-90deg)` }}
-      />
+        className={`cuboid ${className} tone-${tone}`}
+        style={st({ "--x": `${x}px`, "--y": `${y}px`, "--z": `${z}px` })}
+      >
+        <div
+          className="face top"
+          style={{ width: `${w}px`, height: `${d}px`, marginLeft: `${-w / 2}px`, marginTop: `${-d / 2}px`, transform: `translate3d(0px, 0px, ${h}px)` }}
+        />
+        <div
+          className="face front"
+          style={{ width: `${w}px`, height: `${h}px`, marginLeft: `${-w / 2}px`, marginTop: `${-h / 2}px`, transform: `translate3d(0px, ${d / 2}px, ${h / 2}px) rotateX(-90deg)` }}
+        />
+        <div
+          className="face right"
+          style={{ width: `${d}px`, height: `${h}px`, marginLeft: `${-d / 2}px`, marginTop: `${-h / 2}px`, transform: `translate3d(${w / 2}px, 0px, ${h / 2}px) rotateZ(-90deg) rotateX(-90deg)` }}
+        />
+        <div
+          className="face left"
+          style={{ width: `${d}px`, height: `${h}px`, marginLeft: `${-d / 2}px`, marginTop: `${-h / 2}px`, transform: `translate3d(${-w / 2}px, 0px, ${h / 2}px) rotateZ(90deg) rotateX(-90deg)` }}
+        />
+      </div>
     </div>
   );
 }
@@ -111,13 +115,14 @@ type BillboardProps = {
   tone?: Tone;
   children: React.ReactNode;
   title?: string;
+  i?: number;
 };
 
-function Billboard({ x, y, z, className, tone = "idle", children, title }: BillboardProps) {
+function Billboard({ x, y, z, className, tone = "idle", children, title, i = 0 }: BillboardProps) {
   return (
     <div
       className={`billboard ${className} tone-${tone}`}
-      style={st({ "--x": `${x}px`, "--y": `${y}px`, "--z": `${z}px` })}
+      style={st({ "--x": `${x}px`, "--y": `${y}px`, "--z": `${z}px`, "--i": i })}
       title={title}
     >
       {children}
@@ -129,11 +134,14 @@ function Billboard({ x, y, z, className, tone = "idle", children, title }: Billb
 /*  Array scene                                                        */
 /* ------------------------------------------------------------------ */
 
-function ArrayView({ scene }: { scene: ArrayScene }) {
+function ArrayView({ scene, skin }: { scene: ArrayScene; skin: Skin }) {
   const n = scene.cells.length;
   const pitch = n <= 1 ? 74 : Math.min(62, 600 / n);
-  const w = Math.max(11, Math.min(42, pitch * 0.62));
-  const d = Math.max(11, Math.min(38, pitch * 0.58));
+  const w0 = Math.max(11, Math.min(42, pitch * 0.62));
+  const d0 = Math.max(11, Math.min(38, pitch * 0.58));
+  // Books are slim spines; everything else keeps the block footprint.
+  const w = skin === "books" ? Math.min(w0, 22) : w0;
+  const d = skin === "books" ? Math.min(d0, 30) : d0;
   const maxAbs = scene.cells.reduce((m, c) => (typeof c.value === "number" && Number.isFinite(c.value) ? Math.max(m, Math.abs(c.value)) : m), 0);
   const heights = scene.cells.map((c) => {
     const raw = c.h !== undefined ? c.h : typeof c.value === "number" ? (maxAbs > 0 ? Math.abs(c.value) / maxAbs : 0.4) : 0.5;
@@ -148,24 +156,29 @@ function ArrayView({ scene }: { scene: ArrayScene }) {
         const h = heights[i];
         const x = xs[i];
         const tone = c.tone;
+        // Active cells physically lift off their stand so the eye tracks the comparison.
+        const lift = tone === "active" || tone === "compare" || tone === "found" || tone === "good" ? 16 : 0;
         return (
           <div key={`spot-${i}`}>
             <div
-              className="floor-tile"
-              style={st({ width: `${w + 12}px`, height: `${d + 12}px`, "--x": `${x}px`, "--y": "0px", "--z": "0.4px" })}
+              className="object-shadow"
+              style={st({ width: `${w * 1.7}px`, height: `${d * 1.5}px`, "--x": `${x}px`, "--y": "0px", "--z": "0.3px" })}
             />
             <div
               className={`floor-halo tone-${tone}`}
               style={st({ width: `${w * 2.1}px`, height: `${d * 2.3}px`, "--x": `${x}px`, "--y": "0px", "--z": "0.8px" })}
             />
-            <Cuboid x={x} y={0} z={0} w={w} d={d} h={h} tone={tone} className="array-bar" />
+            <Cuboid x={x} y={0} z={0} w={w + 10} d={d + 10} h={5} tone="muted" className={`array-plinth skin-${skin}`} i={i} />
+            <Cuboid x={x} y={0} z={5 + lift} w={w} d={d} h={h} tone={tone} className={`array-bar skin-${skin}`} i={i} />
             {labelOf(c.value) !== "" && (
-              <Billboard x={x} y={0} z={h + 23} className="value-bill" tone={tone} title={String(c.value)}>
-                <span>{labelOf(c.value)}</span>
+              <Billboard x={x} y={0} z={h + 23 + 5 + lift} className="value-bill" tone={tone} title={String(c.value)} i={i}>
+                <span className="pop-now" key={`${i}-${labelOf(c.value)}`}>
+                  {labelOf(c.value)}
+                </span>
               </Billboard>
             )}
             {!scene.hideFloor && !c.hideFloorKey && (
-              <Billboard x={x} y={d / 2 + 12} z={2.5} className="floor-key">
+              <Billboard x={x} y={d / 2 + 12} z={2.5} className="floor-key" i={i}>
                 <span>{c.key ?? i}</span>
               </Billboard>
             )}
@@ -186,8 +199,9 @@ function ArrayView({ scene }: { scene: ArrayScene }) {
             className="pointer-bill"
             tone={tone}
             title={p.label}
+            i={n + k}
           >
-            <span>{p.label}</span>
+            <span className="pop-now">{p.label}</span>
           </Billboard>
         );
       })}
@@ -199,7 +213,7 @@ function ArrayView({ scene }: { scene: ArrayScene }) {
 /*  Grid scene                                                         */
 /* ------------------------------------------------------------------ */
 
-function GridView({ scene }: { scene: GridScene }) {
+function GridView({ scene, skin }: { scene: GridScene; skin: Skin }) {
   const { rows, cols, cells } = scene;
   const pitch = cols <= 3 && rows <= 3 ? 92 : Math.max(24, Math.min(56, 496 / cols, 292 / rows));
   const tileW = pitch * 0.84;
@@ -222,7 +236,7 @@ function GridView({ scene }: { scene: GridScene }) {
               className={`floor-halo tone-${cell.tone}`}
               style={st({ width: `${pitch * 1.25}px`, height: `${pitch * 1.25}px`, "--x": `${x}px`, "--y": `${y}px`, "--z": "0.2px" })}
             />
-            <Cuboid x={x} y={y} z={0} w={tileW} d={tileW} h={thickness} tone={cell.tone} className="grid-tile" />
+            <Cuboid x={x} y={y} z={0} w={tileW} d={tileW} h={thickness} tone={cell.tone} className={`grid-tile skin-${skin}`} i={i} />
             {label !== "" && cell.value !== undefined && cell.value !== null && (
               <Billboard
                 x={x}
@@ -231,8 +245,11 @@ function GridView({ scene }: { scene: GridScene }) {
                 className={`grid-value ${label.length > 4 ? "small" : ""}`}
                 tone={cell.tone}
                 title={label}
+                i={i}
               >
-                <span>{label}</span>
+                <span className="pop-now" key={`${r}-${c}-${label}`}>
+                  {label}
+                </span>
               </Billboard>
             )}
           </div>
@@ -241,7 +258,7 @@ function GridView({ scene }: { scene: GridScene }) {
       {pitch >= 33 &&
         scene.rowLabels?.map((lab, r) =>
           lab !== "" ? (
-            <Billboard key={`rl-${r}`} x={xOf(-0.82)} y={yOf(r)} z={22} className="axis-bill">
+            <Billboard key={`rl-${r}`} x={xOf(-0.82)} y={yOf(r)} z={22} className="axis-bill" i={cells.length + r}>
               <span>{lab}</span>
             </Billboard>
           ) : null
@@ -249,7 +266,7 @@ function GridView({ scene }: { scene: GridScene }) {
       {pitch >= 33 &&
         scene.colLabels?.map((lab, c) =>
           lab !== "" ? (
-            <Billboard key={`cl-${c}`} x={xOf(c)} y={yOf(-0.86)} z={22} className="axis-bill">
+            <Billboard key={`cl-${c}`} x={xOf(c)} y={yOf(-0.86)} z={22} className="axis-bill" i={cells.length + rows + c}>
               <span>{lab}</span>
             </Billboard>
           ) : null
@@ -268,8 +285,9 @@ function GridView({ scene }: { scene: GridScene }) {
             z={thickness + 50 + count * 21}
             className="pointer-bill grid-pointer"
             tone={p.tone ?? "compare"}
+            i={cells.length + 12 + k}
           >
-            <span>{p.label}</span>
+            <span className="pop-now">{p.label}</span>
           </Billboard>
         );
       })}
@@ -281,7 +299,7 @@ function GridView({ scene }: { scene: GridScene }) {
 /*  Network scene                                                      */
 /* ------------------------------------------------------------------ */
 
-function NetworkView({ scene }: { scene: NetworkScene }) {
+function NetworkView({ scene, skin }: { scene: NetworkScene; skin: Skin }) {
   const byId = new Map<string, (typeof scene.nodes)[number]>();
   for (const n of scene.nodes) byId.set(String(n.id), n);
   const NODE = 40;
@@ -297,11 +315,12 @@ function NetworkView({ scene }: { scene: NetworkScene }) {
           z={lab.z ?? 0}
           className={lab.variant === "plain" ? "scene-tag-plain" : "scene-tag-bill"}
           tone={lab.tone ?? "idle"}
+          i={i + 2}
         >
           <span>{lab.text}</span>
         </Billboard>
       ))}
-      {scene.nodes.map((n) => {
+      {scene.nodes.map((n, idx) => {
         const z0 = n.z ?? 0;
         const tone = n.tone ?? "idle";
         return (
@@ -310,8 +329,8 @@ function NetworkView({ scene }: { scene: NetworkScene }) {
               className={`floor-halo net-halo tone-${tone}`}
               style={st({ width: `${NODE * 1.9}px`, height: `${NODE * 1.9}px`, "--x": `${n.x}px`, "--y": `${n.y}px`, "--z": `${z0 + 0.7}px` })}
             />
-            <Cuboid x={n.x} y={n.y} z={z0} w={NODE} d={NODE} h={NODE_H} tone={tone} className="net-pedestal" />
-            <Billboard x={n.x} y={n.y} z={z0 + 48} className="net-badge" tone={tone}>
+            <Cuboid x={n.x} y={n.y} z={z0} w={NODE} d={NODE} h={NODE_H} tone={tone} className={`net-pedestal skin-${skin}`} i={idx} />
+            <Billboard x={n.x} y={n.y} z={z0 + 48} className="net-badge" tone={tone} i={idx}>
               <span className="net-label">{n.label}</span>
               {n.tag && <span className="net-tag">{n.tag}</span>}
             </Billboard>
@@ -341,8 +360,10 @@ function NetworkView({ scene }: { scene: NetworkScene }) {
               style={st({
                 width: `${len}px`,
                 transform: `translate3d(${a.x}px, ${a.y}px, ${zA}px) rotateZ(${theta}deg) rotateY(${phi}deg)`,
+                "--i": Math.min(scene.nodes.length + i, 10),
               })}
             >
+              <span className="edge-line" />
               {e.directed && <span className="net-edge-arrow" />}
             </div>
             {wLabel !== undefined && wLabel !== "" && (
@@ -352,8 +373,9 @@ function NetworkView({ scene }: { scene: NetworkScene }) {
                 z={midZ}
                 className="edge-weight"
                 tone={tone}
+                i={scene.nodes.length + i}
               >
-                <span>{wLabel}</span>
+                <span className="pop-now">{wLabel}</span>
               </Billboard>
             )}
           </div>
@@ -367,7 +389,8 @@ function NetworkView({ scene }: { scene: NetworkScene }) {
 /*  Renderer root                                                      */
 /* ------------------------------------------------------------------ */
 
-export default function Scene3D({ scene, resetKey }: { scene: Scene | null; resetKey: string }) {
+export default function Scene3D({ scene, resetKey, pulseKey }: { scene: Scene | null; resetKey: string; pulseKey?: number }) {
+  const skin: Skin = scene ? skinFor(resetKey, scene.kind) : "blocks";
   const shellRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
   const shellSize = useRef({ w: 720, h: 360 });
@@ -432,12 +455,23 @@ export default function Scene3D({ scene, resetKey }: { scene: Scene | null; rese
     return () => ro.disconnect();
   }, []);
 
+  const setSpot = (e: { clientX: number; clientY: number }) => {
+    const el = shellRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    el.style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(2)}%`);
+    el.style.setProperty("--my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(2)}%`);
+  };
+
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    setSpot(e);
     if ((e.target as HTMLElement).closest("button")) return;
     drag.current = { x: e.clientX, y: e.clientY, yaw: cam.current.yaw, tilt: cam.current.tilt };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    setSpot(e);
     const d = drag.current;
     if (!d) return;
     cam.current.yaw = clamp(d.yaw + (e.clientX - d.x) * 0.32, -50, 50);
@@ -487,11 +521,19 @@ export default function Scene3D({ scene, resetKey }: { scene: Scene | null; rese
         >
           <div className="floor-plane" />
           <div className="floor-glow" />
-          {scene?.kind === "array" && <ArrayView scene={scene} />}
-          {scene?.kind === "grid" && <GridView scene={scene} />}
-          {scene?.kind === "network" && <NetworkView scene={scene} />}
+          <div className="floor-sweep" />
+          {scene?.kind === "array" && <ArrayView scene={scene} skin={skin} />}
+          {scene?.kind === "grid" && <GridView scene={scene} skin={skin} />}
+          {scene?.kind === "network" && <NetworkView scene={scene} skin={skin} />}
         </div>
       </div>
+
+      <div className="stage-aurora" aria-hidden="true">
+        <i />
+        <i />
+      </div>
+      <div className="scene-spot" aria-hidden="true" />
+      {typeof pulseKey === "number" && <div key={pulseKey} className="step-flash" aria-hidden="true" />}
 
       <div className="scene-hud">
         <span className="live-dot" />

@@ -14,6 +14,35 @@ const BASE_DELAY = 820;
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
+/** Adds `is-in` to every `.reveal` descendant as it scrolls into view. */
+function useReveal<T extends HTMLElement>(dep: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const els = Array.from(root.querySelectorAll<HTMLElement>(".reveal"));
+    if (!els.length) return;
+    if (typeof IntersectionObserver === "undefined") {
+      els.forEach((el) => el.classList.add("is-in"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in");
+            io.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -6% 0px" }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [dep]);
+  return ref;
+}
+
 function loadVisited(): Set<string> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -137,7 +166,7 @@ function OutputCard({ output, error }: { output: string | null; error: string | 
 function LessonNotes({ lesson }: { lesson: CatalogLesson }) {
   return (
     <section className="notes-section" aria-label="Lesson notes">
-      <div className="notes-head">
+      <div className="notes-head reveal" style={{ "--i": 0 } as CSSProperties}>
         <div>
           <span className="eyebrow">Lesson notes</span>
           <h2>Read the idea. Then read the code.</h2>
@@ -147,7 +176,7 @@ function LessonNotes({ lesson }: { lesson: CatalogLesson }) {
         </span>
       </div>
       <div className="notes-grid">
-        <article className="note-card">
+        <article className="note-card reveal" style={{ "--i": 1 } as CSSProperties}>
           <span className="note-num">01</span>
           <h3>Why it works</h3>
           <ul className="note-list">
@@ -156,12 +185,12 @@ function LessonNotes({ lesson }: { lesson: CatalogLesson }) {
             ))}
           </ul>
         </article>
-        <article className="note-card pitfall-card">
+        <article className="note-card pitfall-card reveal" style={{ "--i": 2 } as CSSProperties}>
           <span className="note-num">02</span>
           <h3>Where people trip</h3>
           <p>{lesson.pitfall}</p>
         </article>
-        <article className="note-card">
+        <article className="note-card reveal" style={{ "--i": 3 } as CSSProperties}>
           <span className="note-num">03</span>
           <h3>How to read the stage</h3>
           <ul className="note-list reading-list">
@@ -203,6 +232,7 @@ export default function App() {
 
   const lesson = findLesson(activeId);
   const preset = !!lesson.input.preset;
+  const contentRef = useReveal<HTMLDivElement>(lesson.id);
 
   const trace = useMemo<{ steps: TraceStep[]; error: string | null }>(() => {
     try {
@@ -377,11 +407,18 @@ export default function App() {
 
   const disabled = !step || total < 2 || !!trace.error;
   const progressPct = total > 1 ? (safeIndex / (total - 1)) * 100 : 0;
+  const RING_C = 157.08;
+  const ringOffset = RING_C * (1 - progressPct / 100);
   const lvlClass = `lvl-${lesson.level.toLowerCase()}`;
   const presetName = preset ? "preset" : "editable";
 
   return (
     <div className="app-shell">
+      <div className="ambient" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
       <Sidebar
         groups={groups}
         activeId={activeId}
@@ -395,32 +432,36 @@ export default function App() {
       <div className="main-col">
         <Topbar lesson={lesson} explored={explored} onMenu={() => setSidebarOpen(true)} onSearch={() => setPaletteOpen(true)} />
 
-        <main className="content">
+        <main className="content lesson-enter" key={lesson.id} ref={contentRef}>
           <section className="hero" aria-labelledby="lesson-title">
-            <div className="hero-copy">
-              <div className="hero-eyebrow">
+            <div className="hero-copy stagger">
+              <div className="hero-eyebrow" style={{ "--i": 0 } as CSSProperties}>
                 <span className={`lvl-chip ${lvlClass}`}>{lesson.level}</span>
                 <span className="hero-eyebrow-text">
                   {lesson.group} <i>·</i> lesson {lesson.codeId} <i>·</i> {presetName} input
                 </span>
               </div>
-              <h1 id="lesson-title">{lesson.title}</h1>
-              <p className="hero-blurb">{lesson.blurb}</p>
-              <p className="hero-problem">
+              <h1 id="lesson-title" style={{ "--i": 1 } as CSSProperties}>
+                {lesson.title}
+              </h1>
+              <p className="hero-blurb" style={{ "--i": 2 } as CSSProperties}>
+                {lesson.blurb}
+              </p>
+              <p className="hero-problem" style={{ "--i": 3 } as CSSProperties}>
                 <span>Problem</span>
                 {lesson.problem}
               </p>
             </div>
-            <div className="hero-stats" aria-label="Complexity and pattern">
-              <div className="stat">
+            <div className="hero-stats stagger" aria-label="Complexity and pattern">
+              <div className="stat" style={{ "--i": 4 } as CSSProperties}>
                 <span className="stat-label">Time</span>
                 <b>{lesson.time}</b>
               </div>
-              <div className="stat">
+              <div className="stat" style={{ "--i": 5 } as CSSProperties}>
                 <span className="stat-label">Space</span>
                 <b>{lesson.space}</b>
               </div>
-              <div className="stat stat-wide">
+              <div className="stat stat-wide" style={{ "--i": 6 } as CSSProperties}>
                 <span className="stat-label">Pattern</span>
                 <b>{lesson.pattern}</b>
               </div>
@@ -429,9 +470,9 @@ export default function App() {
 
           <section className="lab" aria-label="Interactive lesson workspace">
             <div className="lab-left">
-              <section className="scene-card">
+              <section className="scene-card reveal" style={{ "--i": 0 } as CSSProperties}>
                 <div className="scene-stage">
-                  {trace.error ? <TraceError message={trace.error} /> : step ? <Scene3D scene={step.scene} resetKey={lesson.id} /> : <TraceError message="No scene is available." />}
+                  {trace.error ? <TraceError message={trace.error} /> : step ? <Scene3D scene={step.scene} resetKey={lesson.id} pulseKey={safeIndex} /> : <TraceError message="No scene is available." />}
                 </div>
 
                 <div className="now-bar" aria-live="polite">
@@ -446,12 +487,18 @@ export default function App() {
                     </>
                   ) : (
                     <>
-                      <span className="line-badge mono">L{step.line}</span>
+                      <span className="line-badge mono" key={`line-${step.line}`}>
+                        L{step.line}
+                      </span>
                       <div className="now-copy">
-                        <div className="now-title">{step.title}</div>
-                        <p className="now-detail">{step.detail}</p>
+                        <div className="now-title" key={`title-${safeIndex}`}>
+                          {step.title}
+                        </div>
+                        <p className="now-detail" key={`detail-${safeIndex}`}>
+                          {step.detail}
+                        </p>
                       </div>
-                      <span className="now-count mono">
+                      <span className="now-count mono" key={`count-${safeIndex}`}>
                         {String(safeIndex + 1).padStart(2, "0")} <em>/ {String(total).padStart(2, "0")}</em>
                       </span>
                     </>
@@ -480,16 +527,28 @@ export default function App() {
                     <button type="button" className="ctrl-btn" onClick={() => goStep(-1)} disabled={disabled || safeIndex === 0} title="Previous step (←)" aria-label="Previous step">
                       <SkipBack size={16} />
                     </button>
-                    <button
-                      type="button"
-                      className="play-btn"
-                      onClick={togglePlay}
-                      disabled={disabled}
-                      title={playing ? "Pause (Space)" : safeIndex >= total - 1 ? "Replay (Space)" : "Play (Space)"}
-                      aria-label={playing ? "Pause trace" : "Play trace"}
-                    >
-                      {playing ? <Pause size={18} fill="currentColor" strokeWidth={0} /> : <Play size={18} fill="currentColor" strokeWidth={0} />}
-                    </button>
+                    <div className="play-wrap">
+                      <svg className="play-ring" viewBox="0 0 58 58" width="58" height="58" aria-hidden="true">
+                        <circle className="ring-bg" cx="29" cy="29" r="25" />
+                        <circle
+                          className="ring-fg"
+                          cx="29"
+                          cy="29"
+                          r="25"
+                          style={{ strokeDashoffset: ringOffset } as CSSProperties}
+                        />
+                      </svg>
+                      <button
+                        type="button"
+                        className={`play-btn ${playing ? "is-playing" : ""}`}
+                        onClick={togglePlay}
+                        disabled={disabled}
+                        title={playing ? "Pause (Space)" : safeIndex >= total - 1 ? "Replay (Space)" : "Play (Space)"}
+                        aria-label={playing ? "Pause trace" : "Play trace"}
+                      >
+                        {playing ? <Pause size={18} fill="currentColor" strokeWidth={0} /> : <Play size={18} fill="currentColor" strokeWidth={0} />}
+                      </button>
+                    </div>
                     <button type="button" className="ctrl-btn" onClick={() => goStep(1)} disabled={disabled || safeIndex >= total - 1} title="Next step (→)" aria-label="Next step">
                       <SkipForward size={16} />
                     </button>
@@ -515,13 +574,19 @@ export default function App() {
                 </div>
               </section>
 
-              <div className="io-row">
+              <div className="io-row reveal" style={{ "--i": 1 } as CSSProperties}>
                 <InputCard lesson={lesson} draft={draft} onDraft={setDraft} onRun={runTrace} onDefault={restoreDefault} />
                 <OutputCard output={output} error={trace.error} />
               </div>
             </div>
 
-            <CodePanel lesson={lesson} activeLine={trace.error ? null : step?.line ?? null} vars={step?.vars} />
+            <CodePanel
+              lesson={lesson}
+              activeLine={trace.error ? null : step?.line ?? null}
+              vars={step?.vars}
+              className="reveal"
+              style={{ "--i": 1 } as CSSProperties}
+            />
           </section>
 
           <LessonNotes lesson={lesson} />

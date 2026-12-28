@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import type { Lesson, VarItem } from "../types";
 
@@ -83,10 +83,14 @@ export default function CodePanel({
   lesson,
   activeLine,
   vars,
+  className = "",
+  style,
 }: {
   lesson: Lesson;
   activeLine: number | null;
   vars?: VarItem[];
+  className?: string;
+  style?: CSSProperties;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -117,7 +121,7 @@ export default function CodePanel({
   const lineList = vars && vars.length ? vars.slice(0, 6) : [];
 
   return (
-    <aside className="code-card" aria-label="Code trace and live state">
+    <aside className={`code-card ${className}`} style={style} aria-label="Code trace and live state">
       <div className="code-head">
         <div className="code-head-left">
           <span className="code-dots" aria-hidden="true">
@@ -139,7 +143,12 @@ export default function CodePanel({
           {lesson.code.map((line, i) => {
             const isActive = activeLine === i + 1;
             return (
-              <div key={i} className={`code-line ${isActive ? "is-active" : ""}`} data-line={i + 1}>
+              <div
+                key={i}
+                className={`code-line ${isActive ? "is-active" : ""}`}
+                data-line={i + 1}
+                style={{ "--i": i } as CSSProperties}
+              >
                 <span className="ln" aria-hidden="true">
                   {String(i + 1).padStart(2, "0")}
                 </span>
@@ -158,8 +167,8 @@ export default function CodePanel({
         </div>
         {lineList.length > 0 ? (
           <div className="watch-grid">
-            {lineList.map((v, i) => (
-              <div key={`${v.label}-${i}`} className={`watch-item tone-${v.tone ?? "neutral"}`}>
+            {lineList.map((v) => (
+              <div key={`${v.label}-${String(v.value)}`} className={`watch-item tone-${v.tone ?? "neutral"}`}>
                 <span className="watch-label">{v.label}</span>
                 <span className="watch-value">{String(v.value)}</span>
               </div>
